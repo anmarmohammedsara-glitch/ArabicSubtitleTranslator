@@ -21,16 +21,13 @@ jobs:
 
       - name: Prepare Android SDK
         run: |
+          set -e
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "SDK_ROOT=$SDK_ROOT"
+          echo "sdk.dir=$SDK_ROOT" > local.properties
           SDKMANAGER=$(find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
           if [ -n "$SDKMANAGER" ]; then
-            echo "Found: $SDKMANAGER"
             yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0" "platform-tools" || true
-          else
-            echo "sdkmanager not found, checking existing SDK..."
-            ls -la "$SDK_ROOT" || true
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
           fi
 
       - name: Setup Gradle
@@ -39,13 +36,15 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Debug APK
+        shell: bash
         run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "sdk.dir=$SDK_ROOT" > local.properties
-          gradle assembleDebug --no-daemon --stacktrace | tee build.log || {
-            grep -nE "FAILURE:|e: |Execution failed|Could not|Unresolved" build.log | head -n 30
-            exit 1
-          }
+          set -euo pipefail
+          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Print failure lines if any
+        if: failure()
+        run: |
+          grep -nE "FAILURE:|e: |Execution failed|Could not|Unresolved|error:|What went wrong" build.log | head -n 40 || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
