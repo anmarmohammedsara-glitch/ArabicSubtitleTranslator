@@ -28,7 +28,13 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+        shell: bash
+        run: |
+          gradle assembleDebug --no-daemon --console=plain > build.log 2>&1 || {
+            echo "=== FIRST ERRORS ==="
+            grep -nE "FAILURE:|Execution failed|Could not|e: |error:|Caused by:" build.log | head -n 15 || true
+            exit 1
+          }
 
       - name: Upload APK
         if: always()
