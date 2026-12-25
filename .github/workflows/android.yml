@@ -39,7 +39,13 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK_ROOT" > local.properties
+          gradle assembleDebug --no-daemon --stacktrace | tee build.log || {
+            grep -nE "FAILURE:|e: |Execution failed|Could not|Unresolved" build.log | head -n 30
+            exit 1
+          }
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
